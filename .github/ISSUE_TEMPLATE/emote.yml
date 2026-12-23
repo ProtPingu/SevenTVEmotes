@@ -14,5 +14,6 @@ body:
   - type: input
     id: name
     attributes:
-      label: Name in WoW
-      description: Leave empty to keep the 7TV name. Capital letters matter, and spaces aren't allowed.
+      label: Emote name (optional)
+      description: What people type in chat to show the emote, not your character's name. Leave this empty to keep its 7TV name. No spaces.
+      placeholder: Usually left empty

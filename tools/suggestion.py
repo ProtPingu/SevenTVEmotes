@@ -85,10 +85,12 @@ def parse(body, path=LIST):
         raise Problem("That emote is private on 7TV.")
     if emote["flags"]["nsfw"]:
         raise Problem("7TV marks that emote as 18+, so it can't be added.")
-    name = field(body, "Name in WoW") or emote["defaultName"]
+    # "Name in WoW" is what the form called this box at first.
+    name = field(body, "Emote name (optional)") or field(body, "Name in WoW") or emote["defaultName"]
     if not NAME.fullmatch(name):
         raise Problem("The name must be 2 to 30 characters with no spaces: letters, numbers "
-                      "and `_ : ( ) ' ! ? . -`. Edit the issue to give it another name.")
+                      "and `_ : ( ) ' ! ? . -`. This is what people type to show the emote, not your "
+                      f"character's name. Edit the issue and use `{emote['defaultName']}`, or another name.")
     names, ids = listed(path)
     if link[1] in ids:
         raise Problem("That emote is already in the addon.")
