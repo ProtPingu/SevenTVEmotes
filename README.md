@@ -15,12 +15,19 @@ Emotes are sent as plain text, so only people who also have the addon see the pi
 1. Open the [suggestion form](https://github.com/ProtPingu/SevenTVEmotes/issues/new?template=emote.yml).
 2. Paste the emote's 7tv.app link.
 
-You'll get a preview in reply. Once a maintainer approves it, a new version is built automatically.
+A bot checks it and replies. It adds the emote and builds a new version by itself if the emote:
+
+- is at least 30 days old and used by 100 or more channels on 7TV
+- isn't marked 18+, and has nothing unsuitable in its name or tags
+- isn't in the addon already, under that name or another
+
+Anything else waits for a maintainer, as does more than 5 suggestions a day from one person.
 
 ## For maintainers
 
-- **Approve:** add the `approved` label to the suggestion.
+- **Approve a waiting suggestion:** add the `approved` label.
 - **Decline:** close it.
+- **Pause the bot:** open Actions, choose Emote suggestions, then Disable workflow.
 - **Remove an emote:** delete its line from `tools/emotes.txt`.
 
 To build the emotes on your own PC, run `tools\Update Emotes.bat` (needs Python 3).

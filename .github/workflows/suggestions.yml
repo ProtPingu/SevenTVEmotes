@@ -7,43 +7,12 @@ on:
 permissions: {}
 
 jobs:
-  check:
-    # Reply with a preview, or say what to fix.
-    if: >-
-      github.event.action != 'labeled' && github.event.issue.state == 'open' &&
-      contains(github.event.issue.labels.*.name, 'emote')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - run: "pip install --only-binary :all: pillow"
-      - name: Check the suggestion
-        env:
-          ISSUE_BODY: ${{ github.event.issue.body }}
-          ISSUE: ${{ github.event.issue.number }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          code=0
-          python tools/suggestion.py check > reply.md || code=$?
-          # 2 means the suggestion needs a change; anything else is a real failure.
-          if [ "$code" -ne 0 ] && [ "$code" -ne 2 ]; then exit "$code"; fi
-          # An edited suggestion must be approved again.
-          gh issue edit "$ISSUE" --remove-label approved || true
-          gh issue comment "$ISSUE" --body-file reply.md
-
   add:
-    # Only people with triage access or higher can add labels.
+    # New and edited suggestions must pass the automatic checks. The "approved"
+    # label skips them; only people with triage access or higher can add labels.
     if: >-
-      github.event.action == 'labeled' && github.event.label.name == 'approved' &&
-      github.event.issue.state == 'open' && contains(github.event.issue.labels.*.name, 'emote')
+      github.event.issue.state == 'open' && contains(github.event.issue.labels.*.name, 'emote') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'approved')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -60,6 +29,8 @@ jobs:
       - name: Add the emote and start a release
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+          MODE: ${{ github.event.action == 'labeled' && 'add' || 'auto' }}
           ISSUE: ${{ github.event.issue.number }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -67,11 +38,20 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export RECENT=0
+          if [ "$MODE" = auto ]; then
+            SINCE="$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
+            RECENT="$(gh api --method GET "repos/$GH_REPO/issues" -f creator="$AUTHOR" -f labels=emote \
+              -f state=all -f since="$SINCE" -f per_page=100 \
+              --jq "[.[] | select(.created_at >= \"$SINCE\")] | length")"
+          fi
           # Start again from the latest list if another approval was saved first.
           for attempt in 1 2 3 4 5 6; do
             code=0
-            python tools/suggestion.py add > "$RUNNER_TEMP/reply.md" || code=$?
-            if [ "$code" -eq 2 ]; then
+            python tools/suggestion.py "$MODE" > "$RUNNER_TEMP/reply.md" || code=$?
+            if [ "$code" -eq 2 ] || [ "$code" -eq 3 ]; then
+              # Take the label off so that it can be added again after an edit.
+              gh issue edit "$ISSUE" --remove-label approved || true
               gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/reply.md"
               exit 0
             elif [ "$code" -ne 0 ]; then
