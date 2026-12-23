@@ -28,6 +28,7 @@ Anything else waits for a maintainer, as does more than 5 suggestions a day from
 - **Approve a waiting suggestion:** add the `approved` label.
 - **Decline:** close it.
 - **Pause the bot:** open Actions, choose Emote suggestions, then Disable workflow.
+- **CurseForge:** every release is uploaded there too, once `X-Curse-Project-ID` is in the `.toc` and the `CF_API_KEY` secret is set.
 - **Remove an emote:** delete its line from `tools/emotes.txt`.
 
 To build the emotes on your own PC, run `tools\Update Emotes.bat` (needs Python 3).
