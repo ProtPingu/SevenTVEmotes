@@ -1,0 +1,5 @@
+# Built from tools/emotes.txt
+SevenTVEmotes/Emotes/
+SevenTVEmotes/EmoteData.lua
+.venv/
+__pycache__/

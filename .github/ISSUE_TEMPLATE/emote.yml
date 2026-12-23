@@ -1,0 +1,18 @@
+name: Suggest an emote
+description: Ask for a 7TV emote to be added to the addon
+title: "Emote: "
+labels: [emote]
+body:
+  - type: input
+    id: link
+    attributes:
+      label: 7TV emote link
+      description: Open the emote on 7tv.app and copy the address. One emote per suggestion.
+      placeholder: https://7tv.app/emotes/01F6NACCD80006SZ7ZW5FMWKWK
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Name in WoW
+      description: Leave empty to keep the 7TV name. Capital letters matter, and spaces aren't allowed.

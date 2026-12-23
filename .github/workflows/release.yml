@@ -1,0 +1,53 @@
+name: Release
+
+# Started by an approved suggestion, by editing the addon, or by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["SevenTVEmotes/**", "tools/emotes.txt", "tools/update_emotes.py"]
+
+permissions:
+  contents: write
+  issues: write
+
+# If several emotes are approved together, one build picks them all up.
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: "pip install --only-binary :all: pillow"
+      - name: Reuse emotes from the last build
+        uses: actions/cache@v6
+        with:
+          path: |
+            SevenTVEmotes/Emotes
+            SevenTVEmotes/EmoteData.lua
+          key: emotes-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: emotes-
+      - run: python tools/update_emotes.py
+      - name: Make sure the suggestion labels exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create emote --force --color 29B6F6 --description "A suggested emote"
+          gh label create approved --force --color 2EA043 --description "Add this emote to the addon"
+      - name: Package and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: 1.2.${{ github.run_number }}
+        run: |
+          sed -i "s/^## Version: .*/## Version: $VERSION/" SevenTVEmotes/SevenTVEmotes.toc
+          zip -qr "SevenTVEmotes-$VERSION.zip" SevenTVEmotes
+          gh release create "v$VERSION" "SevenTVEmotes-$VERSION.zip" --target "$(git rev-parse HEAD)" \
+            --title "7TV Emotes $VERSION" --notes "Download the SevenTVEmotes zip below, extract it into Interface/AddOns and restart WoW."

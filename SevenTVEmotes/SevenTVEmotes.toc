@@ -1,0 +1,11 @@
+## Interface: 11509, 16001, 20506, 50504, 120107, 120200
+## Title: 7TV Emotes
+## Notes: Shows 7TV emotes in chat. Type an emote's name, or /7tv to pick one. Unofficial.
+## Version: 1.2.0
+## IconTexture: Interface\AddOns\SevenTVEmotes\Media\Icon
+## SavedVariables: SevenTVEmotesDB
+## AddonCompartmentFunc: SevenTVEmotes_Toggle
+EmoteData.lua
+Core.lua
+Picker.lua
+Window.lua
