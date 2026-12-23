@@ -405,12 +405,42 @@ function ns.ToggleWindow(tab)
         window:Hide()
     end
 end
-function SevenTVEmotes_Toggle() ns.ToggleWindow() end
+
+-- Called by the game's AddOns dropdown on the minimap.
+function SevenTVEmotes_Toggle(_, mouse)
+    ns.ToggleWindow(mouse == "RightButton" and "settings" or nil)
+end
+
+-- Entry under Options > AddOns.
+function ns.RegisterOptions()
+    if not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory) then return end
+    local panel = CreateFrame("Frame")
+    panel:Hide()
+    local logo = panel:CreateTexture(nil, "ARTWORK")
+    logo:SetSize(64, 64)
+    logo:SetPoint("TOPLEFT", 16, -16)
+    logo:SetTexture(MEDIA .. "Icon.tga")
+    Label(panel, "7TV Emotes", "GameFontNormalLarge", 1, 1, 1):SetPoint("TOPLEFT", 92, -24)
+    Label(panel, "Type an emote's name in chat, or /7tv to browse them all."):SetPoint("TOPLEFT", 92, -48)
+    for index, info in ipairs({ { "Open settings", "settings" }, { "Browse emotes", "all" } }) do
+        local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+        button:SetSize(140, 26)
+        button:SetPoint("TOPLEFT", 16 + (index - 1) * 150, -96)
+        button:SetText(info[1])
+        button:SetScript("OnClick", function() ns.ToggleWindow(info[2]) end)
+    end
+    Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "7TV Emotes"))
+end
 
 ---------------------------------------------------------------------------
 -- Minimap button
 ---------------------------------------------------------------------------
 local minimapButton
+
+-- Some addons collect minimap buttons into their own panel and place them there.
+local function OnMinimap()
+    return minimapButton:GetParent() == Minimap
+end
 
 local function PlaceMinimapButton()
     local angle = math.rad(ns.db.minimapAngle)
@@ -420,6 +450,7 @@ local function PlaceMinimapButton()
 end
 
 local function FollowCursor()
+    if not OnMinimap() then return end
     local x, y = GetCursorPosition()
     local scale = Minimap:GetEffectiveScale()
     local centerX, centerY = Minimap:GetCenter()
@@ -443,6 +474,7 @@ function ns.UpdateMinimapButton()
         back:SetPoint("CENTER")
         back:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
         local icon = button:CreateTexture(nil, "ARTWORK")
+        button.icon = icon
         icon:SetSize(18, 18)
         icon:SetPoint("CENTER")
         icon:SetTexture(MEDIA .. "Logo.tga")
@@ -461,7 +493,7 @@ function ns.UpdateMinimapButton()
             GameTooltip:SetText("7TV Emotes")
             GameTooltip:AddLine("Click: emotes", 1, 1, 1)
             GameTooltip:AddLine("Right-click: settings", 1, 1, 1)
-            GameTooltip:AddLine("Drag: move this button", 1, 1, 1)
+            if OnMinimap() then GameTooltip:AddLine("Drag: move this button", 1, 1, 1) end
             GameTooltip:Show()
         end)
         button:SetScript("OnLeave", function() GameTooltip:Hide() end)

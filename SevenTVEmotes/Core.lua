@@ -229,6 +229,7 @@ events:SetScript("OnEvent", function(_, event, name)
         end
         ns.db = SevenTVEmotesDB
         ns.UpdateMinimapButton()
+        ns.RegisterOptions()
         SLASH_SEVENTVEMOTES1, SLASH_SEVENTVEMOTES2 = "/7tv", "/emotes7tv"
         SlashCmdList.SEVENTVEMOTES = OnSlash
     else
