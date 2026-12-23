@@ -1,6 +1,10 @@
-"""Uploads a release zip to CurseForge.
+"""Makes a CurseForge version of a release zip and uploads it.
 
-Usage: curseforge.py <zip> <version>
+Usage: curseforge.py <zip> <version>   clean and upload
+       curseforge.py clean <zip>       only make the clean zip
+
+The clean version leaves out the emotes in curseforge_exclude.txt, and any whose
+name contains a word that the suggestion bot blocks.
 
 Needs "## X-Curse-Project-ID" in the addon's .toc and the CF_API_KEY variable.
 Without them it does nothing, so releases work before CurseForge is set up.
@@ -11,10 +15,16 @@ import re
 import subprocess
 import sys
 import urllib.request
+import zipfile
 from pathlib import Path
+
+from suggestion import BLOCKED, LEET
 
 SITE = os.environ.get("CF_SITE", "https://wow.curseforge.com")
 TOC = Path(__file__).resolve().parent.parent / "SevenTVEmotes" / "SevenTVEmotes.toc"
+EXCLUDE = Path(__file__).resolve().parent / "curseforge_exclude.txt"
+# Contain a blocked word by accident ("isis").
+HARMLESS = {"ThisIsFine"}
 # CurseForge's ids for each WoW version family, by first interface digits.
 FAMILIES = [("16", 5, 88568), ("11", 5, 67408), ("20", 5, 73246), ("50", 5, 79434)]
 RETAIL = 517
@@ -48,6 +58,40 @@ def match_versions(interfaces, known):
     return found
 
 
+def unsuitable(name):
+    lowered = name.lower()
+    return name not in HARMLESS and any(
+        BLOCKED.search(re.sub(r"[^a-z]", "", version)) for version in (lowered, lowered.translate(LEET)))
+
+
+def clean(archive):
+    """Writes <zip>-CurseForge.zip and returns its path."""
+    archive = Path(archive)
+    target = archive.with_name(archive.stem + "-CurseForge.zip")
+    excluded = set(re.findall(r"^([0-9A-Z]{26})\b", EXCLUDE.read_text(encoding="utf-8"), re.M))
+    data_name = "SevenTVEmotes/EmoteData.lua"
+    with zipfile.ZipFile(archive) as source, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as output:
+        kept, removed, lines = set(), [], []
+        for line in source.read(data_name).decode("utf-8").splitlines():
+            if line.startswith("{"):
+                name, emote_id = json.loads("[" + line[1:-2] + "]")[:2]
+                if emote_id in excluded or unsuitable(name):
+                    removed.append(name)
+                    continue
+                kept.add(emote_id)
+            lines.append(line)
+        for item in source.infolist():
+            if item.is_dir():
+                continue
+            image = re.fullmatch(r"SevenTVEmotes/Emotes/(\w+)\.tga", item.filename)
+            if item.filename == data_name:
+                output.writestr(item.filename, "\n".join(lines) + "\n")
+            elif not image or image[1] in kept:
+                output.writestr(item.filename, source.read(item), zipfile.ZIP_DEFLATED)
+    print(f"CurseForge version: {len(kept)} emotes, {len(removed)} left out.")
+    return target
+
+
 def main(archive, version):
     key = os.environ.get("CF_API_KEY", "").strip()
     toc = TOC.read_text(encoding="utf-8")
@@ -59,6 +103,7 @@ def main(archive, version):
         "X-Api-Token": key, "User-Agent": "addon-release/1.0"})
     with urllib.request.urlopen(request, timeout=60) as response:
         known = json.load(response)
+    archive = clean(archive)
     interfaces = re.search(r"^## Interface:\s*(.+)", toc, re.M)[1].replace(" ", "").split(",")
     versions = match_versions(interfaces, known)
     if not versions:
@@ -82,4 +127,7 @@ def main(archive, version):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    if sys.argv[1] == "clean":
+        clean(sys.argv[2])
+    else:
+        main(*sys.argv[1:])
